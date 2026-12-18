@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cek sertifikat</title>
+<meta name="claude:search" content="Halaman untuk memeriksa keaslian sertifikat akademik yang dicatat di smart contract Sepolia. Pengunjung menyeret PDF dan mengisi ID sertifikat untuk melihat status Valid, Dicabut, atau Tidak ditemukan. Wallet kampus dapat menerbitkan dan mencabut, admin mengelola penerbit, dan riwayat event on-chain ditampilkan dalam tabel. Tampilan minimalis hitam, putih, dan abu-abu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f0f0f);--ink:light-dark(#111,#f2f2f2);--soft:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e4e4e4,#2a2a2a);--card:light-dark(#f5f5f5,#181818);--mid:light-dark(#9a9a9a,#6b6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:700;letter-spacing:-.01em;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+input{width:100%;min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+a{color:var(--ink);text-underline-offset:3px}
+.msg{font-size:14px;margin:10px 0 0;min-height:1.4em}.msg.err{color:var(--ink);font-weight:600}.msg.err::before{content:'✕  '}.msg.ok{color:var(--ink)}.msg.ok::before{content:'✓  '}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:16px}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:28px;height:28px;border-radius:50%;border:6px solid var(--ink);background:var(--bg)}
+.who{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px}
+.pill{padding:4px 12px;border-radius:14px;background:var(--card);font-weight:600}
+.pill.net{box-shadow:inset 0 0 0 1px var(--mid);background:transparent}
+.pill.role{background:var(--ink);color:var(--bg)}
+</style>
+<header><div class="wrap">
+  <div class="brand"><div class="logo"></div><div><h1 style="font-size:22px">Cek sertifikat</h1><div style="font-size:13px;color:var(--soft)">Registry sertifikat akademik di Sepolia</div></div></div>
+  <div class="who">
+    <span class="pill net" id="net">Sepolia · baca saja</span>
+    <span class="pill mono" id="acct" hidden></span>
+    <span class="pill role" id="role" hidden></span>
+    <button id="connect">Hubungkan MetaMask</button>
+  </div>
+</div></header>
+
+<style>
+.hero{padding:36px 0 28px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px;align-items:start}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+.hero h2{font-size:clamp(32px,5vw,50px)}
+.lead{color:var(--soft);max-width:60ch;margin:12px 0 20px}
+.drop{border:2px dashed var(--mid);border-radius:16px;padding:22px;text-align:center;cursor:pointer;background:var(--card)}
+.drop.on{border-color:var(--ink);border-style:solid}
+.drop b{display:block;font-size:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>div{flex:1 1 220px}
+.result{border-radius:16px;padding:26px;background:var(--card);min-height:280px;border:1px solid var(--line)}
+.result h3{font-size:clamp(30px,4vw,44px);margin:6px 0 10px}
+.result.valid{background:var(--ink);color:var(--bg);border-color:var(--ink)}.result.valid .kv dt,.result.valid div{color:var(--mid)}.result.valid a{color:var(--bg)}
+.result.revoked h3{text-decoration:line-through;text-decoration-thickness:4px;color:var(--soft)}
+.result.nf{background:transparent;border:2px dashed var(--ink)}
+.result h3::before{font-size:.7em;margin-right:.35em;display:inline-block}.result.valid h3::before{content:'✓'}.result.revoked h3::before{content:'⊘'}.result.nf h3::before{content:'✕'}
+.kv{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:6px 12px;font-size:14px;margin-top:14px}
+.kv dt{color:var(--soft)}.kv dd{margin:0}
+details summary{cursor:pointer;font-size:14px;color:var(--soft);margin-top:12px}
+</style>
+<section class="hero"><div class="wrap">
+  <div>
+    <h2>Periksa keaslian sertifikat</h2>
+    <p class="lead">Seret PDF sertifikat dan isi ID-nya. Sidik jari (hash) PDF dihitung di browser ini, file tidak diunggah ke mana pun, lalu dicocokkan dengan catatan di blockchain. Tidak perlu wallet.</p>
+    <div class="drop" id="vDrop" tabindex="0" role="button" aria-label="Pilih file PDF">
+      <b id="vFileName">Seret PDF ke sini atau klik untuk memilih</b>
+      <span class="mono" id="vHash" style="color:var(--soft)">documentHash akan muncul di sini</span>
+      <input type="file" id="vFile" accept=".pdf,application/pdf" hidden>
+    </div>
+    <div class="row" style="margin-top:4px">
+      <div><label for="vId">ID sertifikat</label><input id="vId" placeholder="CERT-001 atau 0x…64 karakter" autocomplete="off"></div>
+      <button id="vBtn">Periksa</button>
+    </div>
+    <details><summary>Tidak punya PDF-nya? Tempel documentHash langsung</summary>
+      <label for="vHashIn">documentHash</label><input id="vHashIn" class="mono" placeholder="0x…">
+    </details>
+    <p class="msg" id="vMsg"></p>
+  </div>
+  <div class="result" id="vRes" aria-live="polite">
+    <div style="font-size:14px;color:var(--soft)">Hasil pemeriksaan</div>
+    <h3 id="vTitle">Belum diperiksa</h3>
+    <p id="vText" style="margin:0">Hasilnya salah satu dari tiga: <b>Valid</b>, <b>Dicabut</b>, atau <b>Tidak ditemukan</b>.</p>
+    <dl class="kv" id="vKv"></dl>
+  </div>
+</div></section>
+
+<style>
+.flow{border-block:1px solid var(--line);padding:26px 0 30px}
+.flow h2{font-size:22px;margin-bottom:18px}
+.stations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative}
+.stations::before{content:"";position:absolute;left:12%;right:12%;top:14px;height:8px;background:var(--ink);border-radius:2px;height:3px;top:16px}
+.st{position:relative;text-align:center;padding:0 6px}
+.dot{width:34px;height:34px;margin:0 auto 10px;border-radius:50%;background:var(--bg);border:3px solid var(--ink);display:grid;place-items:center;font-weight:700;font-size:14px}
+.st b{display:block}.st span{font-size:13px;color:var(--soft)}
+@media(max-width:600px){.stations{grid-template-columns:minmax(0,1fr);gap:14px}.stations::before{left:17px;right:auto;top:10px;bottom:10px;width:3px;left:16px;height:auto;background:var(--ink)}.st{display:grid;grid-template-columns:36px minmax(0,1fr);gap:0 14px;text-align:start}.dot{margin:0;grid-row:span 2}}
+</style>
+<section class="flow"><div class="wrap">
+  <h2>Satu sertifikat, empat pemain</h2>
+  <div class="stations" id="stations"></div>
+</div></section>
+
+<style>
+.ops{padding:34px 0}
+.ops .wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+@media(max-width:860px){.ops .wrap{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:16px;padding:22px}
+.panel h2{font-size:24px}
+.panel .note{font-size:14px;color:var(--soft);margin:6px 0 4px}
+.lock{font-size:14px;font-weight:600;padding:8px 12px;border-radius:10px;background:var(--card);margin-top:10px}
+.preview{font-size:13px;background:var(--card);border-radius:10px;padding:10px 12px;margin-top:12px;display:grid;gap:4px}
+.preview div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+</style>
+<section class="ops"><div class="wrap">
+  <div class="panel" id="pIssue">
+    <h2>Terbitkan sertifikat</h2>
+    <p class="note">Khusus wallet kampus (issuer). Yang dikirim ke blockchain hanya tiga hash di bawah, bukan PDF atau NIM aslinya.</p>
+    <div class="lock" data-need="issuer">Hubungkan wallet yang terdaftar sebagai issuer.</div>
+    <label for="iId">ID sertifikat</label><input id="iId" placeholder="CERT-001" autocomplete="off">
+    <label for="iFile">File PDF final</label><input id="iFile" type="file" accept=".pdf,application/pdf">
+    <div class="row"><div><label for="iNim">NIM</label><input id="iNim" autocomplete="off"></div><div><label for="iSalt">Salt rahasia kampus</label><input id="iSalt" type="password" autocomplete="off"></div></div>
+    <div class="preview mono" id="iPrev"></div>
+    <div class="btns"><button id="iBtn" data-need="issuer">Terbitkan</button></div>
+    <p class="msg" id="iMsg"></p>
+  </div>
+
+  <div class="panel" id="pRevoke">
+    <h2>Cabut sertifikat</h2>
+    <p class="note">Hanya kampus yang dulu menerbitkan yang bisa mencabut. Pencabutan permanen; untuk koreksi, terbitkan ulang dengan ID baru.</p>
+    <div class="lock" data-need="issuer">Hubungkan wallet issuer penerbit sertifikat ini.</div>
+    <label for="rId">ID sertifikat</label><input id="rId" placeholder="CERT-001" autocomplete="off">
+    <div class="btns"><button id="rBtn" data-need="issuer">Cabut</button></div>
+    <p class="msg" id="rMsg"></p>
+
+    <h2 style="margin-top:26px">Detail catatan</h2>
+    <p class="note">Baca seluruh isi catatan satu sertifikat. Gratis, tanpa wallet.</p>
+    <div class="row"><div><label for="dId">ID sertifikat</label><input id="dId" placeholder="CERT-001" autocomplete="off"></div><button class="ghost" id="dBtn">Lihat</button></div>
+    <dl class="kv" id="dKv"></dl>
+    <p class="msg" id="dMsg"></p>
+  </div>
+
+  <div class="panel" id="pAdmin">
+    <h2>Kelola penerbit</h2>
+    <p class="note">Khusus admin (wallet yang men-deploy contract). Admin menentukan wallet mana yang boleh menerbitkan.</p>
+    <div class="lock" data-need="admin">Hubungkan wallet admin.</div>
+    <label for="aAddr">Alamat wallet kampus</label><input id="aAddr" class="mono" placeholder="0x…" autocomplete="off">
+    <div class="btns"><button id="aAdd" data-need="admin">Tambah issuer</button><button class="ghost" id="aDel" data-need="admin">Hapus issuer</button><button class="ghost" id="aChk">Cek status</button></div>
+    <p class="msg" id="aMsg"></p>
+  </div>
+
+  <div class="panel">
+    <h2>Contract</h2>
+    <dl class="kv" id="cKv"></dl>
+    <p class="note" style="margin-top:14px">Semua aturan akses dijalankan oleh contract. Halaman ini hanya antarmuka: tombol yang terkunci di sini tetap akan ditolak contract kalau dipaksa lewat Etherscan.</p>
+  </div>
+</div></section>
+
+<style>
+.hist{padding:10px 0 44px}
+.hist .head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;border-top:1px solid var(--line);padding-top:22px;margin-bottom:12px}
+.hist h2{font-size:28px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--soft);font-weight:600}
+.tag{display:inline-block;padding:2px 10px;border-radius:12px;font-weight:600;font-size:13px;color:var(--ink);box-shadow:inset 0 0 0 1px var(--mid)}.tag.on{background:var(--ink);color:var(--bg);box-shadow:none}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--soft)}.stack td:empty{display:none}}
+footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:13px;color:var(--soft)}
+</style>
+<section class="hist"><div class="wrap">
+  <div class="head">
+    <div><h2>Riwayat on-chain</h2><div class="note" style="color:var(--soft);font-size:14px">Event yang dipancarkan contract, dibaca langsung dari blok Sepolia.</div></div>
+    <div class="row" style="flex:0 1 420px"><div><label for="hFrom">Mulai dari blok</label><input id="hFrom" inputmode="numeric" placeholder="otomatis: ±1 juta blok terakhir"></div><button class="ghost" id="hBtn">Muat riwayat</button></div>
+  </div>
+  <p class="msg" id="hMsg"></p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Blok</th><th>Waktu</th><th>Event</th><th>Detail</th><th>Transaksi</th></tr></thead><tbody id="hBody"></tbody></table></div>
+</div></section>
+
+<footer><div class="wrap">ID sertifikat diubah menjadi hash keccak256 dari teksnya (misalnya "CERT-001"), documentHash adalah keccak256 dari isi file PDF, dan studentHash adalah keccak256 dari NIM + salt. Cara hitungnya sama dengan skrip hash.js tim.</div></footer>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+{
+const ADDR='0xaD2996016E22eC8EC90Cbef94Ba684C857979E82';
+const CHAIN_HEX='0xaa36a7';
+const RPCS=['https://ethereum-sepolia-rpc.publicnode.com','https://sepolia.drpc.org','https://rpc.sepolia.org'];
+const SCAN='https://sepolia.etherscan.io';
+const ABI=[
+ 'function admin() view returns (address)',
+ 'function isIssuer(address) view returns (bool)',
+ 'function addIssuer(address issuer)',
+ 'function removeIssuer(address issuer)',
+ 'function issueCertificate(bytes32 id, bytes32 documentHash, bytes32 studentHash)',
+ 'function revokeCertificate(bytes32 id)',
+ 'function verifyCertificate(bytes32 id, bytes32 documentHash) view returns (uint8)',
+ 'function getCertificate(bytes32 id) view returns (bytes32 documentHash, bytes32 studentHash, address issuer, uint256 issuedAt, bool revoked)',
+ 'event IssuerAdded(address indexed issuer)',
+ 'event IssuerRemoved(address indexed issuer)',
+ 'event CertificateIssued(bytes32 indexed id, address indexed issuer, bytes32 documentHash)',
+ 'event CertificateRevoked(bytes32 indexed id, address indexed issuer)'
+];
+const $=s=>document.getElementById(s);
+const E=window.ethers;
+const ZERO='0x'+'0'.repeat(64);
+const isHex32=v=>/^0x[0-9a-fA-F]{64}$/.test(v);
+const toId=v=>{v=v.trim();return isHex32(v)?v.toLowerCase():E.id(v)};
+const fileHash=async f=>E.keccak256(new Uint8Array(await f.arrayBuffer()));
+const short=a=>a.slice(0,8)+'…'+a.slice(-6);
+const fmtTime=s=>new Date(Number(s)*1000).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const link=(kind,v,label)=>`<a href="${SCAN}/${kind}/${esc(v)}" target="_blank" rel="noopener" class="mono">${esc(label||short(v))}</a>`;
+const say=(el,text,cls='')=>{el.textContent=text;el.className='msg '+cls};
+const why=e=>{
+  const m=e?.reason||e?.revert?.args?.[0]||e?.info?.error?.data?.message||e?.info?.error?.message||e?.shortMessage||e?.message||String(e);
+  if(/user (rejected|denied)|ACTION_REJECTED/i.test(m+(e?.code||'')))return 'Dibatalkan di MetaMask.';
+  return 'Ditolak: '+m.replace(/^execution reverted:?\s*/i,'').replace(/^"|"$/g,'');
+};
+
+/* pembaca tanpa wallet */
+let rpc=null,reader=null;
+async function getReader(){
+  if(reader)return reader;
+  for(const url of RPCS){
+    try{const p=new E.JsonRpcProvider(url,11155111,{staticNetwork:true});await p.getBlockNumber();rpc=p;reader=new E.Contract(ADDR,ABI,p);return reader}catch(_){}
+  }
+  throw new Error('Tidak bisa terhubung ke node Sepolia publik. Hubungkan MetaMask untuk membaca lewat wallet.');
+}
+let browserProv=null,writer=null,me=null,role={admin:false,issuer:false},adminAddr=null;
+
+/* stasiun alur */
+const ST=[
+ ['Admin','addIssuer: mendaftarkan wallet kampus'],
+ ['Kampus','issueCertificate / revokeCertificate'],
+ ['Lulusan','memegang PDF + ID, tanpa wallet'],
+ ['Pengecek','verifyCertificate: gratis, siapa saja']
+];
+$('stations').innerHTML=ST.map(([n,t],i)=>`<div class="st"><div class="dot">${i+1}</div><b>${n}</b><span>${t}</span></div>`).join('');
+
+/* info contract */
+async function loadInfo(){
+  const kv=[['Alamat',link('address',ADDR,ADDR)],['Jaringan','Sepolia (chain 11155111)']];
+  try{const r=await getReader();adminAddr=await r.admin();kv.push(['Admin',link('address',adminAddr)]);kv.push(['Blok terbaru',esc((await rpc.getBlockNumber()).toLocaleString('id-ID'))])}
+  catch(e){kv.push(['Status','<b>'+esc(e.message)+'</b>'])}
+  kv.push(['Kode',`<a href="${SCAN}/address/${ADDR}#code" target="_blank" rel="noopener">Lihat kode terverifikasi di Etherscan</a>`]);
+  $('cKv').innerHTML=kv.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+
+/* kunci panel sesuai peran */
+function applyRole(){
+  document.querySelectorAll('[data-need]').forEach(el=>{
+    const ok=writer&&role[el.dataset.need];
+    if(el.tagName==='BUTTON')el.disabled=!ok;else el.hidden=!!ok;
+  });
+  const r=$('role');
+  if(!me){r.hidden=true;return}
+  r.hidden=false;
+  r.textContent=role.admin&&role.issuer?'Peran: admin + issuer':role.admin?'Peran: admin':role.issuer?'Peran: issuer (kampus)':'Peran: pengecek';
+}
+applyRole();
+
+/* MetaMask */
+async function connect(){
+  if(!window.ethereum){say($('vMsg'),'MetaMask tidak terdeteksi. Buka halaman ini di browser yang memasang MetaMask, lewat alamat http(s) (misalnya GitHub Pages atau localhost), bukan file://.','err');return}
+  try{
+    browserProv=new E.BrowserProvider(window.ethereum);
+    await browserProv.send('eth_requestAccounts',[]);
+    const net=await browserProv.getNetwork();
+    if(net.chainId!==11155111n){
+      try{await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:CHAIN_HEX}]})}
+      catch(_){say($('vMsg'),'Ganti jaringan MetaMask ke Sepolia, lalu hubungkan lagi.','err');return}
+      browserProv=new E.BrowserProvider(window.ethereum);
+    }
+    const s=await browserProv.getSigner();
+    me=await s.getAddress();
+    writer=new E.Contract(ADDR,ABI,s);
+    if(!reader){reader=new E.Contract(ADDR,ABI,browserProv);rpc=browserProv}
+    const a=adminAddr||await writer.admin();
+    role={admin:a.toLowerCase()===me.toLowerCase(),issuer:await writer.isIssuer(me)};
+    $('acct').hidden=false;$('acct').textContent=short(me);
+    $('net').textContent='Sepolia · wallet terhubung';
+    $('connect').textContent='Terhubung';$('connect').disabled=true;
+    applyRole();
+  }catch(e){say($('vMsg'),why(e),'err')}
+}
+$('connect').onclick=connect;
+if(window.ethereum){window.ethereum.on?.('accountsChanged',()=>location.reload());window.ethereum.on?.('chainChanged',()=>location.reload())}
+
+/* kirim transaksi: simulasi dulu supaya alasan penolakan jelas */
+async function send(msgEl,fn,args,after){
+  if(!writer){say(msgEl,'Hubungkan MetaMask dulu.','err');return}
+  try{
+    say(msgEl,'Memeriksa ke contract…');
+    await writer[fn].staticCall(...args);
+    say(msgEl,'Konfirmasi di MetaMask…');
+    const tx=await writer[fn](...args);
+    msgEl.className='msg';msgEl.innerHTML='Menunggu masuk blok… '+link('tx',tx.hash);
+    const rc=await tx.wait();
+    msgEl.className='msg ok';msgEl.innerHTML=`Berhasil di blok ${esc(rc.blockNumber)}. `+link('tx',tx.hash,'Lihat transaksi');
+    after&&after();loadHistory(true);
+  }catch(e){say(msgEl,why(e),'err')}
+}
+
+/* periksa */
+let vDocHash=null;
+const pick=(drop,input,onFile)=>{
+  drop.onclick=()=>input.click();
+  drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}};
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};
+  drop.ondragleave=()=>drop.classList.remove('on');
+  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');if(e.dataTransfer.files[0])onFile(e.dataTransfer.files[0])};
+  input.onchange=()=>input.files[0]&&onFile(input.files[0]);
+};
+pick($('vDrop'),$('vFile'),async f=>{vDocHash=await fileHash(f);$('vFileName').textContent=f.name;$('vHash').textContent=vDocHash});
+
+const STATUS=[
+ ['nf','Tidak ditemukan','ID ini tidak pernah diterbitkan, atau PDF-nya berbeda dari yang dicatat kampus. Satu byte saja berubah (diedit, dikompres, disimpan ulang) sudah membuat hash tidak cocok.'],
+ ['valid','Valid','PDF ini sama persis dengan yang dicatat wallet penerbit, dan belum dicabut.'],
+ ['revoked','Dicabut','PDF cocok dengan catatan, tetapi penerbit sudah mencabut sertifikat ini sehingga tidak berlaku lagi.']
+];
+$('vBtn').onclick=async()=>{
+  const raw=$('vId').value.trim();const typed=$('vHashIn').value.trim();
+  const doc=typed||vDocHash;
+  if(!raw){say($('vMsg'),'Isi ID sertifikat.','err');return}
+  if(!doc){say($('vMsg'),'Pilih file PDF atau tempel documentHash.','err');return}
+  if(!isHex32(doc)){say($('vMsg'),'documentHash harus 0x diikuti 64 karakter hex.','err');return}
+  try{
+    say($('vMsg'),'Membaca blockchain…');
+    const r=await getReader();const id=toId(raw);
+    const st=Number(await r.verifyCertificate(id,doc));
+    const [cls,title,text]=STATUS[st]||STATUS[0];
+    $('vRes').className='result '+cls;$('vTitle').textContent=title;$('vText').textContent=text;
+    const kv=[['ID (bytes32)','<span class="mono">'+esc(short(id))+'</span>'],['documentHash','<span class="mono">'+esc(short(doc))+'</span>']];
+    if(st){const c=await r.getCertificate(id);kv.push(['Penerbit',link('address',c.issuer)]);kv.push(['Diterbitkan',esc(fmtTime(c.issuedAt))])}
+    $('vKv').innerHTML=kv.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+    say($('vMsg'),'');
+  }catch(e){say($('vMsg'),why(e).replace(/^Ditolak: /,''),'err')}
+};
+
+/* terbitkan */
+let iDocHash=null;
+async function preview(){
+  const rows=[['id',$('iId').value.trim()?toId($('iId').value):'—'],['documentHash',iDocHash||'—'],['studentHash',$('iNim').value&&$('iSalt').value?E.id($('iNim').value.trim()+$('iSalt').value):'—']];
+  $('iPrev').innerHTML=rows.map(([k,v])=>`<div><span style="color:var(--soft)">${k}</span><span>${esc(v)}</span></div>`).join('');
+}
+$('iFile').onchange=async()=>{iDocHash=$('iFile').files[0]?await fileHash($('iFile').files[0]):null;preview()};
+['iId','iNim','iSalt'].forEach(k=>$(k).oninput=preview);preview();
+$('iBtn').onclick=()=>{
+  if(!$('iId').value.trim()||!iDocHash||!$('iNim').value.trim()||!$('iSalt').value){say($('iMsg'),'Lengkapi ID, file PDF, NIM, dan salt.','err');return}
+  send($('iMsg'),'issueCertificate',[toId($('iId').value),iDocHash,E.id($('iNim').value.trim()+$('iSalt').value)]);
+};
+
+/* cabut */
+$('rBtn').onclick=()=>{if(!$('rId').value.trim()){say($('rMsg'),'Isi ID sertifikat.','err');return}send($('rMsg'),'revokeCertificate',[toId($('rId').value)])};
+
+/* detail */
+$('dBtn').onclick=async()=>{
+  const raw=$('dId').value.trim();if(!raw){say($('dMsg'),'Isi ID sertifikat.','err');return}
+  try{
+    const r=await getReader();const id=toId(raw);const c=await r.getCertificate(id);
+    if(c.issuedAt===0n){$('dKv').innerHTML='';say($('dMsg'),'Belum ada catatan untuk ID ini.','err');return}
+    const kv=[['ID',id],['documentHash',c.documentHash],['studentHash',c.studentHash],['Penerbit',null],['Diterbitkan',fmtTime(c.issuedAt)],['Status',c.revoked?'Dicabut':'Aktif']];
+    $('dKv').innerHTML=kv.map(([k,v])=>`<dt>${k}</dt><dd>${k==='Penerbit'?link('address',c.issuer):'<span class="mono">'+esc(v)+'</span>'}</dd>`).join('');
+    say($('dMsg'),'');
+  }catch(e){say($('dMsg'),why(e).replace(/^Ditolak: /,''),'err')}
+};
+
+/* admin */
+const addr=()=>{const v=$('aAddr').value.trim();if(!E.isAddress(v)){say($('aMsg'),'Alamat wallet tidak valid.','err');return null}return E.getAddress(v)};
+$('aAdd').onclick=()=>{const a=addr();a&&send($('aMsg'),'addIssuer',[a],()=>me&&a===E.getAddress(me)&&connect())};
+$('aDel').onclick=()=>{const a=addr();a&&send($('aMsg'),'removeIssuer',[a])};
+$('aChk').onclick=async()=>{const a=addr();if(!a)return;try{const ok=await (await getReader()).isIssuer(a);say($('aMsg'),ok?'Alamat ini terdaftar sebagai issuer.':'Alamat ini bukan issuer.',ok?'ok':'')}catch(e){say($('aMsg'),why(e),'err')}};
+
+/* riwayat event */
+const EV={IssuerAdded:['','Issuer ditambah'],IssuerRemoved:['','Issuer dihapus'],CertificateIssued:['on','Diterbitkan'],CertificateRevoked:['','Dicabut']};
+let loading=false;
+async function loadHistory(quiet){
+  if(loading)return;loading=true;
+  const msg=$('hMsg');
+  try{
+    await getReader();
+    const iface=new E.Interface(ABI);
+    const latest=await rpc.getBlockNumber();
+    const fromIn=parseInt($('hFrom').value,10);
+    const start=Number.isFinite(fromIn)?fromIn:Math.max(0,latest-1000000);
+    const STEP=49999;let logs=[];
+    for(let to=latest;to>=start;to-=STEP+1){
+      const from=Math.max(start,to-STEP);
+      if(!quiet)say(msg,`Membaca blok ${from.toLocaleString('id-ID')}–${to.toLocaleString('id-ID')}… (${logs.length} event)`);
+      logs=logs.concat(await rpc.getLogs({address:ADDR,fromBlock:from,toBlock:to}));
+    }
+    logs.sort((a,b)=>b.blockNumber-a.blockNumber||b.index-a.index);
+    const times={};
+    for(const b of [...new Set(logs.map(l=>l.blockNumber))].slice(0,60)){try{times[b]=(await rpc.getBlock(b)).timestamp}catch(_){}}
+    $('hBody').innerHTML=logs.map(l=>{
+      let p;try{p=iface.parseLog(l)}catch(_){return ''}
+      const [c,label]=EV[p.name]||['',p.name];
+      const a=p.args;
+      const detail=p.name.startsWith('Issuer')?'Wallet '+link('address',a.issuer):'ID <span class="mono">'+esc(short(a.id))+'</span> oleh '+link('address',a.issuer);
+      return `<tr><td>${link('block',String(l.blockNumber),l.blockNumber.toLocaleString('id-ID'))}</td><td>${times[l.blockNumber]?esc(fmtTime(times[l.blockNumber])):'—'}</td><td><span class="tag ${c}">${label}</span></td><td>${detail}</td><td>${link('tx',l.transactionHash)}</td></tr>`;
+    }).join('')||'<tr><td colspan="5">Belum ada event di rentang blok ini. Isi "Mulai dari blok" dengan blok deploy contract.</td></tr>';
+    say(msg,`${logs.length} event ditemukan dari blok ${start.toLocaleString('id-ID')} sampai ${latest.toLocaleString('id-ID')}.`,'ok');
+  }catch(e){say(msg,'Riwayat gagal dimuat: '+(e.shortMessage||e.message)+'. Coba isi "Mulai dari blok" dengan blok deploy contract.','err')}
+  loading=false;
+}
+$('hBtn').onclick=()=>loadHistory(false);
+
+loadInfo();
+}
+</script>
+</body>
+</html>
